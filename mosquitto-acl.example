@@ -1,0 +1,7 @@
+# Example for a dedicated broker account; change the username if needed.
+user emos2mqtt
+topic read emos2mqtt/ip310/set/+
+topic write emos2mqtt/ip310/state/+
+topic write emos2mqtt/ip310/availability
+topic write homeassistant/+/emos_ip310/+/config
+topic read homeassistant/status

@@ -1,0 +1,30 @@
+services:
+  emos2mqtt:
+    build: .
+    container_name: emos2mqtt
+    user: "${PUID:?Set PUID in .env}:${PGID:?Set PGID in .env}"
+    restart: unless-stopped
+    environment:
+      CAMERA_ID: "${CAMERA_ID:?Set CAMERA_ID in .env}"
+      CAMERA_IP: "${CAMERA_IP:?Set CAMERA_IP in .env}"
+      MQTT_HOST: "${MQTT_HOST:?Set MQTT_HOST in .env}"
+      MQTT_PORT: "${MQTT_PORT:-1883}"
+      MQTT_USER: "${MQTT_USER:?Set MQTT_USER in .env}"
+    secrets:
+      - local_key
+      - mqtt_password
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+secrets:
+  local_key:
+    file: ./secrets/local_key
+  mqtt_password:
+    file: ./secrets/mqtt_password
