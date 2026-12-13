@@ -10,6 +10,9 @@ the camera's internet access blocked. Other firmware versions, long-term
 operation and fresh deployments of this generic Compose example have not
 been independently validated.
 
+
+## Video streaming is not part of this bridge. Use a separate ONVIF/RTSP integration if supported by your camera.
+
 ## Important: back up recordings first
 
 This camera has exhibited destructive behavior during conventional Tuya
@@ -45,8 +48,6 @@ motion-detection event sensor. PTZ buttons send a 0.7-second movement pulse
 followed by a stop command. Delivery of that stop command is best effort;
 it cannot be guaranteed during a network failure. Test PTZ in a safe setting.
 
-## Video streaming is not part of this bridge. Use a separate ONVIF/RTSP
-## integration if supported by your camera.
 
 ## Installation (Linux, Docker Compose v2)
 
