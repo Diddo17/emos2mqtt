@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import queue
+import re
 import signal
 import threading
 import time
@@ -15,10 +16,11 @@ LOG = logging.getLogger('emos2mqtt')
 BASE = 'emos2mqtt/ip310'
 NODE = 'emos_ip310'
 AVAIL = f'{BASE}/availability'
-BOOL_DPS = {101, 104, 134, 138, 161}
+BOOL_DPS = {101, 104, 134, 138, 161, 240}
 SWITCHES = {101: ('indicator', 'Status-LED'), 104: ('osd', 'Zeit-Wasserzeichen'),
-            134: ('motion_alarm', 'Bewegungsalarm'), 161: ('tracking', 'Bewegungsverfolgung')}
-STATE_DPS = BOOL_DPS | {108, 158}
+            134: ('motion_alarm', 'Bewegungserkennung'), 161: ('tracking', 'Bewegungsverfolgung'),
+            240: ('pir', 'PIR-Lichtautomatik')}
+STATE_DPS = BOOL_DPS | {108, 158, 241}
 PTZ = {'left': '6', 'right': '2'}
 
 
@@ -29,6 +31,8 @@ def valid(dp, val):
         return type(val) is str and val in ('0', '1', '2')
     if dp == 158:
         return type(val) is int and 20 <= val <= 100
+    if dp == 241:
+        return type(val) is int and 1 <= val <= 10
     if dp == 119:
         return type(val) is str and val in ('2', '6')
     if dp == 116:
@@ -70,12 +74,19 @@ def decode_command(name, text):
         val = text == 'ON'
     elif dp == 108:
         val = text
-    else:
+    elif dp == 241:
+        # HA may serialize a whole slider step as e.g. "6.0". Never round.
+        if not re.fullmatch(r'(?:[1-9]|10)(?:\.0+)?', text):
+            raise ValueError('Invalid PIR sensitivity')
+        val = int(text.split('.')[0])
+    elif dp == 158:
         val = int(text)
         if val == 0:
             return 138, False
         if 1 <= val < 20:
             val = 20
+    else:
+        raise ValueError('Unknown datapoint')
     if not valid(dp, val):
         raise ValueError('Invalid datapoint value')
     return dp, val
@@ -83,7 +94,7 @@ def decode_command(name, text):
 
 def discovery():
     device = {'identifiers': [NODE], 'name': 'EMOS IP-310 TORCH Lokal',
-              'manufacturer': 'EMOS', 'model': 'IP-310 TORCH', 'sw_version': 'emos2mqtt 0.1.1'}
+              'manufacturer': 'EMOS', 'model': 'IP-310 TORCH', 'sw_version': 'emos2mqtt 0.1.2'}
     def make(kind, key, name, **extra):
         return (f'homeassistant/{kind}/{NODE}/{key}/config',
                 dict(name=name, unique_id=f'{NODE}_{key}', device=device,
@@ -95,6 +106,9 @@ def discovery():
     for dp, (key, name) in SWITCHES.items():
         yield make('switch', key, name, command_topic=f'{BASE}/set/{dp}',
                    state_topic=f'{BASE}/state/{dp}', optimistic=False, retain=False)
+    yield make('number', 'pir_sensitivity', 'PIR-Empfindlichkeit',
+               command_topic=f'{BASE}/set/241', state_topic=f'{BASE}/state/241',
+               min=1, max=10, step=1, mode='slider', optimistic=False, retain=False)
     yield make('select', 'nightvision', 'Nachtsicht', command_topic=f'{BASE}/set/108',
                state_topic=f'{BASE}/state/108', options=['0','1','2'], optimistic=False, retain=False)
     for key, name in [('left','PTZ links'), ('right','PTZ rechts'), ('stop','PTZ Stopp')]:

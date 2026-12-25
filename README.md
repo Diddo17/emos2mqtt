@@ -4,14 +4,12 @@ Local MQTT control bridge for the EMOS GoSmart IP-310 TORCH (H4065) camera,
 with Home Assistant MQTT discovery. Unofficial community project, not
 affiliated with EMOS or Tuya.
 
-**Version:** 0.1.1 (experimental). Tested on one camera with Tuya LAN
-protocol 3.3 and TinyTuya's `device22` mode. Local control was tested with
-the camera's internet access blocked. Other firmware versions, long-term
-operation and fresh deployments of this generic Compose example have not
-been independently validated.
-
-
-## Video streaming is not part of this bridge. Use a separate ONVIF/RTSP integration if supported by your camera.
+**Version:** 0.1.2 (experimental). The original bridge has been tested on
+one camera with Tuya LAN protocol 3.3 and TinyTuya's `device22` mode, including
+with the camera's internet access blocked. The PIR mapping is based on passive
+reports during app changes on one H4065. MQTT handling was tested offline
+with simulated devices. PIR writes, automatic illumination, other firmware
+and new deployments of this generic Compose example need hardware validation.
 
 ## Important: back up recordings first
 
@@ -35,19 +33,49 @@ safe behavior on other firmware or devices.
 | Floodlight brightness | 158 | Integer, 20–100 |
 | Status LED | 101 | Boolean |
 | Timestamp overlay | 104 | Boolean |
-| Night vision | 108 | String, `0`, `1`, `2` |
-| Motion alarm setting | 134 | Boolean |
+| Night vision | 108 | String, `0` auto, `1` off, `2` on |
+| Motion detection setting | 134 | Boolean |
+| PIR motion light setting | 240 | Boolean |
+| PIR sensitivity | 241 | Integer, 1–10 |
 | Motion tracking setting | 161 | Boolean |
 | PTZ left / right | 119 | String, `6` / `2` |
 | PTZ stop | 116 | Boolean, `true` |
 
-Nine MQTT entities are discovered automatically. Night-vision values are
-intentionally exposed as raw codes; their human-readable meanings have not
-been verified. The motion alarm switch is a configuration setting, not a
-motion-detection event sensor. PTZ buttons send a 0.7-second movement pulse
+Eleven MQTT entities are discovered automatically. The PIR switch and
+motion detection switch configure the camera. Neither reports individual
+motion events. The bridge sends no siren command and does not change any
+camera settings on startup. Check existing camera scenes and automations
+separately before testing. They may independently trigger a siren.
+No PIR timer datapoint has been verified or added.
+
+PTZ buttons send a 0.7-second movement pulse
 followed by a stop command. Delivery of that stop command is best effort;
 it cannot be guaranteed during a network failure. Test PTZ in a safe setting.
 
+Video streaming is not part of this bridge. Use a separate ONVIF/RTSP
+integration if supported by your camera.
+
+## Upgrade from 0.1.1
+
+Back up your existing `bridge.py` outside the build directory. Replace only
+`bridge.py` and run `docker compose up -d --no-deps --build emos2mqtt`.
+Keep your local Compose file, environment, ACL and secrets. The existing
+example ACL covers both new topics and number discovery. The original nine
+discovery IDs and raw night-vision options are unchanged. The label for DP 134
+is now "Bewegungserkennung" and its existing ID is preserved.
+
+## PIR setup
+
+- Use the camera's automatic night mode and verify that IR is active in
+  the dark. Check for any existing siren automation before a motion test.
+- The last app setting may already be active even if HA shows unknown.
+  Use the new switch to select ON explicitly if needed. Set sensitivity
+  to a whole step from 1 to 10. Neither command changes DP 134 or 161.
+- A camera report confirms the setting. Verify actual illumination and
+  automatic shut-off in the dark with the floodlight initially off.
+- MQTT commands under `emos2mqtt/ip310/` are `set/240` (`ON` or `OFF`) and
+  `set/241` (1 to 10). Feedback arrives on `state/240` and `state/241`.
+  Do not retain commands. Until a fresh report arrives, unknown is normal.
 
 ## Installation (Linux, Docker Compose v2)
 
